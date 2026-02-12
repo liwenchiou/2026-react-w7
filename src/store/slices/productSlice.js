@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { product } from '../../api/product';
-import { admin } from '../../api/admin';
+// import { admin } from '../../api/admin'; // No longer needed
 
 export const fetchProducts = createAsyncThunk(
   'products/fetchProducts',
@@ -18,7 +18,7 @@ export const fetchAdminProducts = createAsyncThunk(
   'products/fetchAdminProducts',
   async ({ page = 1 }, { rejectWithValue }) => {
     try {
-      const response = await admin.getProducts(page);
+      const response = await product.getAdminProducts(page); // Changed to product.getAdminProducts
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response.data);
@@ -66,9 +66,9 @@ export const createProduct = createAsyncThunk(
   'products/createProduct',
   async (productData, { dispatch, rejectWithValue }) => {
     try {
-      await admin.createProduct(productData);
+      const response = await product.addProduct(productData); // Changed to product.addProduct
       dispatch(fetchAdminProducts({})); // Re-fetch admin products after creation
-      return { success: true };
+      return response.data; // Return API response
     } catch (error) {
       return rejectWithValue(error.response.data);
     }
@@ -79,9 +79,9 @@ export const updateProduct = createAsyncThunk(
   'products/updateProduct',
   async ({ productId, productData }, { dispatch, rejectWithValue }) => {
     try {
-      await admin.updateProduct(productId, productData);
+      const response = await product.updateProduct(productId, productData); // Changed to product.updateProduct
       dispatch(fetchAdminProducts({})); // Re-fetch admin products after update
-      return { success: true };
+      return response.data; // Return API response
     } catch (error) {
       return rejectWithValue(error.response.data);
     }
@@ -93,9 +93,21 @@ export const deleteProduct = createAsyncThunk(
   'products/deleteProduct',
   async (productId, { dispatch, rejectWithValue }) => {
     try {
-      await admin.deleteProduct(productId);
+      const response = await product.deleteProduct(productId); // Changed to product.deleteProduct
       dispatch(fetchAdminProducts({})); // Re-fetch admin products after deletion
-      return { success: true };
+      return response.data; // Return API response
+    } catch (error) {
+      return rejectWithValue(error.response.data);
+    }
+  }
+);
+
+export const uploadProductImage = createAsyncThunk(
+  'products/uploadProductImage',
+  async (formData, { rejectWithValue }) => {
+    try {
+      const response = await product.uploadImage(formData);
+      return response.data;
     } catch (error) {
       return rejectWithValue(error.response.data);
     }
@@ -120,6 +132,7 @@ const productSlice = createSlice({
     builder
       .addCase(fetchProducts.pending, (state) => {
         state.loading = 'pending';
+        state.error = null; // Clear error on new fetch
       })
       .addCase(fetchProducts.fulfilled, (state, action) => {
         state.loading = 'succeeded';
@@ -128,6 +141,7 @@ const productSlice = createSlice({
         state.totalPages = action.payload.pagination.total_pages;
         state.has_pre = action.payload.pagination.has_pre;
         state.has_next = action.payload.pagination.has_next;
+        state.error = null; // Clear error on successful fetch
       })
       .addCase(fetchProducts.rejected, (state, action) => {
         state.loading = 'failed';
@@ -135,6 +149,7 @@ const productSlice = createSlice({
       })
       .addCase(fetchAdminProducts.pending, (state) => {
         state.loading = 'pending';
+        state.error = null; // Clear error on new admin fetch
       })
       .addCase(fetchAdminProducts.fulfilled, (state, action) => {
         state.loading = 'succeeded';
@@ -143,6 +158,7 @@ const productSlice = createSlice({
         state.totalPages = action.payload.pagination.total_pages;
         state.has_pre = action.payload.pagination.has_pre;
         state.has_next = action.payload.pagination.has_next;
+        state.error = null; // Clear error on successful admin fetch
       })
       .addCase(fetchAdminProducts.rejected, (state, action) => {
         state.loading = 'failed';
@@ -150,6 +166,7 @@ const productSlice = createSlice({
       })
       .addCase(fetchAllProducts.pending, (state) => {
         state.loading = 'pending';
+        state.error = null; // Clear error on new fetch
       })
       .addCase(fetchAllProducts.fulfilled, (state, action) => {
         state.loading = 'succeeded';
@@ -160,6 +177,7 @@ const productSlice = createSlice({
         } else {
           state.productsAll = [];
         }
+        state.error = null; // Clear error on successful fetch
       })
       .addCase(fetchAllProducts.rejected, (state, action) => {
         state.loading = 'failed';
@@ -167,25 +185,34 @@ const productSlice = createSlice({
       })
       .addCase(fetchUniqueCategories.pending, (state) => {
         state.loading = 'pending';
+        state.error = null; // Clear error on new fetch
       })
       .addCase(fetchUniqueCategories.fulfilled, (state, action) => {
         state.loading = 'succeeded';
         state.uniqueCategories = action.payload;
+        state.error = null; // Clear error on successful fetch
       })
       .addCase(fetchUniqueCategories.rejected, (state, action) => {
         state.loading = 'failed';
         state.error = action.payload;
       })
       // CUD operations for admin, refetching admin products
-      .addCase(createProduct.pending, (state) => { state.loading = 'pending'; })
-      .addCase(createProduct.fulfilled, (state) => { state.loading = 'succeeded'; })
+      .addCase(createProduct.pending, (state) => { state.loading = 'pending'; state.error = null; }) // Add state.error = null;
+      .addCase(createProduct.fulfilled, (state) => { state.loading = 'succeeded'; state.error = null; }) // Add state.error = null;
       .addCase(createProduct.rejected, (state, action) => { state.loading = 'failed'; state.error = action.payload; })
-      .addCase(updateProduct.pending, (state) => { state.loading = 'pending'; })
-      .addCase(updateProduct.fulfilled, (state) => { state.loading = 'succeeded'; })
+      .addCase(updateProduct.pending, (state) => { state.loading = 'pending'; state.error = null; }) // Add state.error = null;
+      .addCase(updateProduct.fulfilled, (state) => { state.loading = 'succeeded'; state.error = null; }) // Add state.error = null;
       .addCase(updateProduct.rejected, (state, action) => { state.loading = 'failed'; state.error = action.payload; })
-      .addCase(deleteProduct.pending, (state) => { state.loading = 'pending'; })
-      .addCase(deleteProduct.fulfilled, (state) => { state.loading = 'succeeded'; })
-      .addCase(deleteProduct.rejected, (state, action) => { state.loading = 'failed'; state.error = action.payload; });
+      .addCase(deleteProduct.pending, (state) => { state.loading = 'pending'; state.error = null; }) // Add state.error = null;
+      .addCase(deleteProduct.fulfilled, (state) => { state.loading = 'succeeded'; state.error = null; }) // Add state.error = null;
+      .addCase(deleteProduct.rejected, (state, action) => { state.loading = 'failed'; state.error = action.payload; })
+      .addCase(uploadProductImage.pending, (state) => { state.loading = 'pending'; /* Do not clear global error here */ })
+      .addCase(uploadProductImage.fulfilled, (state) => { state.loading = 'succeeded'; /* Do not clear global error here */ })
+      .addCase(uploadProductImage.rejected, (state, action) => {
+        state.loading = 'failed';
+        // Remove this line: state.error = action.payload;
+        // The modal handles this error locally with Swal
+      });
   },
 });
 

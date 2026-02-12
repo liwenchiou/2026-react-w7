@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { getCart, updateCartItem, deleteCartItem } from '../store/slices/cartSlice';
 import Swal from 'sweetalert2';
+import debounce from '../utils/debounce'; // Import debounce utility
 
 function CartPage() {
   const dispatch = useDispatch();
@@ -12,23 +13,32 @@ function CartPage() {
     dispatch(getCart());
   }, [dispatch]);
 
-  const handleUpdateQty = async (item, newQty) => {
+  // Debounced version of the update logic
+  const debouncedUpdateCartItem = useCallback(
+    debounce(async (item, newQty) => {
+      try {
+        await dispatch(updateCartItem({ cartItemId: item.id, productId: item.product_id, qty: newQty })).unwrap();
+        Swal.fire({
+          title: '成功',
+          text: '商品數量已更新',
+          icon: 'success',
+          timer: 1500,
+          showConfirmButton: false,
+        });
+      } catch (err) {
+        Swal.fire('錯誤', err.message || '更新數量失敗', 'error');
+      }
+    }, 500), // 500ms debounce delay
+    [dispatch]
+  );
+
+  const handleUpdateQty = (item, newQty) => {
     if (newQty < 1) {
       Swal.fire('錯誤', '數量不能小於1', 'error');
       return;
     }
-    try {
-      await dispatch(updateCartItem({ cartItemId: item.id, productId: item.product_id, qty: newQty })).unwrap();
-      Swal.fire({
-        title: '成功',
-        text: '商品數量已更新',
-        icon: 'success',
-        timer: 1500,
-        showConfirmButton: false,
-      });
-    } catch (err) {
-      Swal.fire('錯誤', err.message || '更新數量失敗', 'error');
-    }
+    // Call the debounced version
+    debouncedUpdateCartItem(item, newQty);
   };
 
   const handleDeleteItem = (item) => {
@@ -79,7 +89,7 @@ function CartPage() {
                     <img src={item.product.imageUrl} alt={item.product.title} className="img-fluid rounded-start" />
                   </div>
                   <div className="col-md-10">
-                    <div className="card-body d-flex flex-column flex-md-row align-items-center">
+                    <div className="card-body d-flex flex-column flex-md-9 align-items-center">
                       <div className="flex-grow-1 mb-2 mb-md-0">
                         <h2 className="h5 card-title">{item.product.title}</h2>
                         <p className="card-text text-muted">${item.product.price}</p>
